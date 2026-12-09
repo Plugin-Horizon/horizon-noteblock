@@ -315,6 +315,57 @@ pub fn complete(engine: &Engine, line: &str) -> Vec<String> {
     out
 }
 
+/// Like [`complete`], but only what the player may run: `allowed(node)` answers whether they hold the node
+/// (an error is a denial; the parents of [`granting_nodes`] are tried here). A sub-command word is offered when
+/// some usage under it has a node the player holds (`playlist` for a holder of `nbmp.playlist.list`); a radio,
+/// playlist or song name is offered when the node of the usage typed so far is held. Usages without a node and
+/// the whole `/radio` root (the player controls) stay open.
+pub fn complete_checked(engine: &Engine, line: &str, mut allowed: impl FnMut(&str) -> bool) -> Vec<String> {
+    let words: Vec<String> = line.split(' ').map(str::to_ascii_lowercase).collect();
+    let index = words.len() - 1;
+    if words[0] == "radio" {
+        return complete(engine, line);
+    }
+    let head = &words[..index];
+    let all = usages();
+    let literals = |u: &Usage| -> Vec<String> {
+        u.usage
+            .split_whitespace()
+            .take_while(|w| !w.starts_with('<') && !w.starts_with('['))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut held = |node: &str| {
+        let mut nodes = vec![node];
+        nodes.extend(granting_nodes(node));
+        nodes.into_iter().any(&mut allowed)
+    };
+    // The node of the usage typed so far, for the names.
+    let typed_node = needs(&head.join(" ")).map(|(node, _)| node);
+    complete(engine, line)
+        .into_iter()
+        .filter(|candidate| {
+            let mut probe: Vec<String> = head.to_vec();
+            probe.push(candidate.to_ascii_lowercase());
+            let under: Vec<&Usage> = all
+                .iter()
+                .filter(|u| {
+                    let lit = literals(u);
+                    lit.len() >= probe.len() && lit[..probe.len()] == probe[..]
+                })
+                .collect();
+            if under.is_empty() {
+                // A name (radio, playlist, song): the usage typed so far decides.
+                return typed_node.as_deref().is_some_and(&mut held);
+            }
+            under.iter().any(|u| match &u.permission {
+                Some(node) => held(node),
+                None => true,
+            })
+        })
+        .collect()
+}
+
 /// What the console gets from the player controls: NoteBlockMusicPlayer's own line (`RadioCommandExecutor`, with
 /// its bracketed prefix, not the messages file).
 fn console_refused() -> Answer {
