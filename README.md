@@ -59,8 +59,9 @@ horizon-launcher native-build <path to this folder> --server-output <dir> --vers
 What does not work yet on arismoko/horizon (each is marked `TODO(arismoko-api: ...)` in `src/lib.rs`):
 
 - Per-sub-command operator levels are not part of the command tree (every root takes the rest of the line; the
-  nodes are checked when the command runs, which keeps the plugin's own messages); tab completion lists every
-  sub-command whatever the permission.
+  nodes are checked when the command runs, which keeps the plugin's own messages). Tab completion asks the same
+  nodes (LuckPerms through the host) and offers only the sub-commands, radios, playlists and songs the player may run;
+  `/radio` stays open.
 - `/sr` is left to the SkinsRestorer port unless `register_sr = true` is set in `config/noteblock.toml`; use
   `/serverradio` otherwise.
 - Custom instruments play their sound file's name from the resource pack; with `use10OctaveRange: true` notes

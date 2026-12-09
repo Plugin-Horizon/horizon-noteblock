@@ -1,6 +1,6 @@
 id = "noteblock"
 name = "NoteBlockMusicPlayer"
-version = "0.1.0"
+version = "0.1.1"
 description = "Note Block Studio songs on the server's radios (NoteBlockMusicPlayer 1.10.0 with NoteBlockAPI 1.7.0): world, server and position radios, playlists, commands."
 authors = ["Plugin-Horizon contributors"]
 api = "0.2"

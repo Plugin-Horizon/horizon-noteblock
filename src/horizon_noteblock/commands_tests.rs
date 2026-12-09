@@ -253,3 +253,35 @@ fn tab_completion_offers_sub_commands_radios_playlists_and_songs() {
     );
     assert!(complete(&e, "nbmp playlist create ").is_empty());
 }
+
+#[test]
+fn tab_completion_hides_what_the_player_may_not_run() {
+    use crate::horizon_noteblock::commands::complete_checked;
+    let e = engine();
+    let none = |_: &str| false;
+    // No node held: no admin sub-command, radio, playlist or song name leaks.
+    assert!(complete_checked(&e, "wr ", none).is_empty());
+    assert!(complete_checked(&e, "wr enable ", none).is_empty());
+    assert!(complete_checked(&e, "nbmp ", none).is_empty());
+    assert!(complete_checked(&e, "nbmp playlist ", none).is_empty());
+    assert!(complete_checked(&e, "nbmp playlist songs ", none).is_empty());
+    assert!(complete_checked(&e, "nbmp playlist remove fixture_playlist ", none).is_empty());
+    // The player controls stay open.
+    assert_eq!(complete_checked(&e, "radio ", none), vec!["help", "toggle", "volume"]);
+    // One node shows only its own sub-command and its names.
+    let only = |n: &str| n == "worldradio.enable";
+    assert_eq!(complete_checked(&e, "wr ", only), vec!["disable", "enable"]);
+    assert_eq!(complete_checked(&e, "wr enable ", only), vec!["world_radio"]);
+    assert!(complete_checked(&e, "wr skip ", only).is_empty());
+    assert!(complete_checked(&e, "sr enable ", only).is_empty());
+    // A parent node grants its children, as when the command runs.
+    let admin = |n: &str| n == "nbmp.admin";
+    assert_eq!(complete_checked(&e, "nbmp playlist remove fixture_playlist tone_a", admin), vec!["tone_alpha"]);
+    assert!(complete_checked(&e, "nbmp playlist remove fixture_playlist tone_a", only).is_empty());
+    assert!(complete_checked(&e, "wr ", admin).contains(&"enable".to_string()));
+    // playlist.list shows `playlist` and its list/songs, but not create/add.
+    let list = |n: &str| n == "nbmp.playlist.list";
+    assert_eq!(complete_checked(&e, "nbmp ", list), vec!["playlist"]);
+    assert_eq!(complete_checked(&e, "nbmp playlist ", list), vec!["list", "songs"]);
+    assert_eq!(complete_checked(&e, "nbmp playlist songs ", list), vec!["fixture_playlist"]);
+}

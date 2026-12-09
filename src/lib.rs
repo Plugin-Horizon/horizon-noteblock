@@ -271,7 +271,7 @@ impl Hooks for Mod {
         Flow::Cancel
     }
 
-    fn tab_complete(&self, _: &mut dyn ServerHost, event: &mut TabCompleteEvent<'_>) {
+    fn tab_complete(&self, host: &mut dyn ServerHost, event: &mut TabCompleteEvent<'_>) {
         let line = event.command.trim_start_matches('/');
         let Some(root) = line.split(' ').next() else { return };
         if !roots().iter().any(|r| r.eq_ignore_ascii_case(root)) {
@@ -281,7 +281,16 @@ impl Hooks for Mod {
         let Some(loaded) = slot.as_ref() else { return };
         let end = event.command.len();
         let start = event.command.rfind(' ').map_or(0, |i| i + 1);
-        for name in commands::complete(&loaded.engine, line) {
+        // Only what the player may run: the same LuckPerms query as `run_mod_command`; a player the host does not
+        // know, or an error, is a denial.
+        let player = host.player(event.player);
+        let allowed = |node: &str| {
+            player.is_some_and(|p| {
+                p.permission_bool(&mut *host, &PermissionNode::new(node.to_owned(), PermissionValueType::Boolean))
+                    .unwrap_or(false)
+            })
+        };
+        for name in commands::complete_checked(&loaded.engine, line, allowed) {
             if !event.suggestions.iter().any(|s| s.text.eq_ignore_ascii_case(&name)) {
                 event.suggestions.push(Suggestion::new((start, end), name));
             }
